@@ -1,0 +1,32 @@
+    def feature_list(self, x):
+        out_list = []
+        out = self.maxpool(F.relu(self.bn1(self.conv1(x))))
+        out = self.layer1(out)
+        out_list.append(out)
+        out = self.layer2(out)
+        out_list.append(out)
+        out = self.layer3(out)
+        out_list.append(out)
+        out = self.layer4(out)
+        
+        out = F.adaptive_avg_pool2d(out, 1)
+        out = out.view(out.size(0), -1)
+
+        # --- 🚀 [SANITY CHECK] 跳过 Bottleneck，直接提取 512 维原始特征 ---
+        # 这样 feature_list[-1] 拿到的是 512 维特征，用于排除算法问题
+        # print(f"📢 [Sanity Check] Extracting RAW 512d features (skipping bottleneck)")
+        out_list.append(out) 
+
+        # 为了保证推理链路完整（不影响 logits 计算），后续逻辑照常执行但不加入 out_list
+        if hasattr(self, 'bottleneck') and not isinstance(self.bottleneck, nn.Identity):
+            if isinstance(self.bottleneck, nn.Sequential) and len(self.bottleneck) >= 1:
+                out = self.bottleneck(out)
+            else:
+                out = self.bottleneck(out)
+
+        if hasattr(self, 'bottleneck_relu'):
+            out = self.bottleneck_relu(out)
+            
+        y = self.fc(out)
+        return y, out_list
+
